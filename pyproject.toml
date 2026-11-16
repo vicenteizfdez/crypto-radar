@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "crypto-radar"
+version = "0.0.1"
+description = "Inventario criptográfico, obsolescencia y exposición post-cuántica (CBOM CycloneDX 1.6)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Vicente" }]
+dependencies = [
+  "pydantic>=2.7,<3",
+  "typer>=0.12",
+  "pyyaml>=6",
+  "jsonschema>=4.21",
+  "referencing>=0.35",
+  "packaging>=24",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "hypothesis>=6.100",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "types-PyYAML",
+  "types-jsonschema",
+]
+
+[project.scripts]
+crypto-radar = "crypto_radar.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crypto_radar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["examples", "bench/corpus", "tests/fixtures", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
+ignore = [
+  "S101",   # assert en tests
+  "RUF001", # caracteres ambiguos: el proyecto escribe en español
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
