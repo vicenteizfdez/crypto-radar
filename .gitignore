@@ -1,0 +1,36 @@
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Salidas generadas
+out/
+*.cbom.json
+*.sarif
+!tests/fixtures/**/*.sarif
+!tests/fixtures/**/*.cbom.json
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
