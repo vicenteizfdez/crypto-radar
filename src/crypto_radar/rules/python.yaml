@@ -1,0 +1,339 @@
+# Reglas para código Python. Formato: ver crypto_radar/engine.py (clase Rule).
+# `algorithm` es una familia o id de la KB; `select` lo deduce de un argumento con un intérprete.
+rules:
+  # ───────────── Hashes ─────────────
+  - id: PY-HASH-HASHLIB
+    title: Función hash de hashlib
+    usage: hash
+    kind: call
+    names: ["hashlib.md5", "hashlib.sha1", "hashlib.sha224", "hashlib.sha256", "hashlib.sha384",
+            "hashlib.sha512", "hashlib.sha3_224", "hashlib.sha3_256", "hashlib.sha3_384",
+            "hashlib.sha3_512", "hashlib.shake_128", "hashlib.shake_256", "hashlib.blake2b",
+            "hashlib.blake2s"]
+    select: {arg: {callee: true}, parser: hash_name}
+    unless:
+      - {arg: {kw: usedforsecurity}, equals: [false]}
+  - id: PY-HASH-NEW
+    title: Función hash elegida por nombre
+    usage: hash
+    kind: call
+    names: ["hashlib.new"]
+    select: {arg: {pos: 0, kw: name}, parser: hash_name}
+    unless:
+      - {arg: {kw: usedforsecurity}, equals: [false]}
+  - id: PY-HASH-PYCRYPTODOME
+    title: Función hash de PyCryptodome
+    usage: hash
+    kind: call
+    names: ["Crypto.Hash.*.new"]
+    select: {arg: {callee: true}, parser: hash_name}
+    unless:
+      - {owner_matches: "Crypto\\.Hash\\.(HMAC|CMAC|Poly1305|KMAC\\d*)\\."}
+  - id: PY-HASH-CRYPTOGRAPHY
+    title: Función hash de cryptography
+    usage: hash
+    kind: call
+    names: ["cryptography.hazmat.primitives.hashes.*"]
+    select: {arg: {callee: true}, parser: hash_name}
+    unless:
+      - {owner_matches: "hashes\\.Hash$"}
+
+  # ───────────── MAC ─────────────
+  - id: PY-HMAC
+    title: HMAC de la biblioteca estándar
+    usage: mac
+    kind: call
+    names: ["hmac.new", "hmac.digest", "hmac.HMAC"]
+    select: {arg: {pos: 2, kw: digestmod}, parser: hmac_hash}
+  - id: PY-HMAC-DIGEST
+    title: HMAC de la biblioteca estándar
+    usage: mac
+    kind: call
+    names: ["hmac.digest"]
+    select: {arg: {kw: digest}, parser: hmac_hash}
+
+  # ───────────── Cifrado simétrico ─────────────
+  - id: PY-CIPHER-PYCRYPTODOME
+    title: Cifrado simétrico de PyCryptodome
+    usage: encryption
+    kind: call
+    names: ["Crypto.Cipher.DES.new", "Crypto.Cipher.DES3.new", "Crypto.Cipher.ARC4.new",
+            "Crypto.Cipher.Blowfish.new", "Crypto.Cipher.AES.new",
+            "Crypto.Cipher.ChaCha20_Poly1305.new"]
+    select: {arg: {callee: true}, parser: cipher_name}
+  - id: PY-MODE-PYCRYPTODOME
+    title: Modo de operación en PyCryptodome
+    usage: encryption
+    kind: call
+    names: ["Crypto.Cipher.AES.new"]
+    select: {arg: {pos: 1, kw: mode}, parser: cipher_mode}
+    confidence: medium
+  - id: PY-CIPHER-CRYPTOGRAPHY
+    title: Cifrado simétrico de cryptography
+    usage: encryption
+    kind: call
+    names: ["cryptography.hazmat.primitives.ciphers.algorithms.*",
+            "cryptography.hazmat.decrepit.ciphers.algorithms.*",
+            "cryptography.hazmat.primitives.ciphers.aead.AESGCM",
+            "cryptography.hazmat.primitives.ciphers.aead.ChaCha20Poly1305",
+            "cryptography.fernet.Fernet"]
+    select: {arg: {callee: true}, parser: cipher_name}
+  - id: PY-MODE-CRYPTOGRAPHY
+    title: Modo de operación en cryptography
+    usage: encryption
+    kind: call
+    names: ["cryptography.hazmat.primitives.ciphers.modes.*"]
+    select: {arg: {callee: true}, parser: cipher_mode}
+    confidence: medium
+
+  # ───────────── Clave pública ─────────────
+  - id: PY-RSA-KEYGEN
+    title: Generación de clave RSA
+    usage: other
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key"]
+    algorithm: rsa
+    capture: {key_bits: {pos: 1, kw: key_size}}
+  - id: PY-RSA-KEYGEN-PYCRYPTODOME
+    title: Generación de clave RSA
+    usage: other
+    kind: call
+    names: ["Crypto.PublicKey.RSA.generate"]
+    algorithm: rsa
+    capture: {key_bits: {pos: 0, kw: bits}}
+  - id: PY-RSA-KEYGEN-PYTHON-RSA
+    title: Generación de clave RSA
+    usage: other
+    kind: call
+    names: ["rsa.newkeys"]
+    algorithm: rsa
+    capture: {key_bits: {pos: 0, kw: nbits}}
+  - id: PY-RSA-PKCS1V15-ENC
+    title: Cifrado RSA con relleno PKCS#1 v1.5
+    usage: encryption
+    kind: call
+    names: ["Crypto.Cipher.PKCS1_v1_5.new"]
+    algorithm: rsa-pkcs1v15-enc
+  - id: PY-RSA-PKCS1V15-ENC-CRYPTOGRAPHY
+    title: Cifrado RSA con relleno PKCS#1 v1.5
+    usage: encryption
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.padding.PKCS1v15"]
+    algorithm: rsa-pkcs1v15-enc
+    where:
+      - {context_matches: "\\.(en|de)crypt\\("}
+    confidence: medium
+  - id: PY-DSA
+    title: Uso de DSA
+    usage: signature
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.dsa.generate_private_key",
+            "cryptography.hazmat.primitives.asymmetric.dsa.generate_parameters",
+            "Crypto.PublicKey.DSA.generate", "Crypto.Signature.DSS.new"]
+    algorithm: dsa
+  - id: PY-DH
+    title: Diffie-Hellman de cuerpo finito
+    usage: key_exchange
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.dh.generate_parameters"]
+    algorithm: dh
+    capture: {key_bits: {pos: 1, kw: key_size}}
+  - id: PY-EC-KEYGEN
+    title: Clave de curva elíptica (ECDH o ECDSA)
+    usage: other
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.ec.generate_private_key",
+            "Crypto.PublicKey.ECC.generate"]
+    select: {arg: {pos: 0, kw: curve}, parser: ec_curve}
+  - id: PY-ECDSA
+    title: Firma ECDSA
+    usage: signature
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.ec.ECDSA", "ecdsa.SigningKey.generate",
+            "ecdsa.SigningKey.from_string", "ecdsa.SigningKey.from_pem"]
+    algorithm: ecdsa
+  - id: PY-ECDH
+    title: Intercambio de claves ECDH
+    usage: key_exchange
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.ec.ECDH"]
+    algorithm: ecdh
+  - id: PY-X25519
+    title: Intercambio de claves X25519/X448
+    usage: key_exchange
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.x25519.X25519PrivateKey.*",
+            "cryptography.hazmat.primitives.asymmetric.x448.X448PrivateKey.*"]
+    algorithm: x25519
+  - id: PY-EDDSA
+    title: Firma EdDSA
+    usage: signature
+    kind: call
+    names: ["cryptography.hazmat.primitives.asymmetric.ed25519.Ed25519PrivateKey.*",
+            "cryptography.hazmat.primitives.asymmetric.ed448.Ed448PrivateKey.*",
+            "nacl.signing.SigningKey", "nacl.signing.SigningKey.generate"]
+    algorithm: eddsa
+
+  # ───────────── Derivación de claves y contraseñas ─────────────
+  - id: PY-PBKDF2-HASHLIB
+    title: PBKDF2 con hashlib
+    usage: kdf
+    kind: call
+    names: ["hashlib.pbkdf2_hmac"]
+    algorithm: pbkdf2
+    capture: {iterations: {pos: 3, kw: iterations}}
+  - id: PY-PBKDF2-CRYPTOGRAPHY
+    title: PBKDF2 con cryptography
+    usage: kdf
+    kind: call
+    names: ["cryptography.hazmat.primitives.kdf.pbkdf2.PBKDF2HMAC"]
+    algorithm: pbkdf2
+    capture: {iterations: {pos: 3, kw: iterations}}
+  - id: PY-PBKDF2-PYCRYPTODOME
+    title: PBKDF2 con PyCryptodome
+    usage: kdf
+    kind: call
+    names: ["Crypto.Protocol.KDF.PBKDF2"]
+    algorithm: pbkdf2
+    capture: {iterations: {pos: 3, kw: count, default: 1000}}
+    note: "PyCryptodome usa 1000 iteraciones si no se indica `count`."
+  - id: PY-SCRYPT
+    title: scrypt
+    usage: kdf
+    kind: call
+    names: ["hashlib.scrypt", "cryptography.hazmat.primitives.kdf.scrypt.Scrypt",
+            "Crypto.Protocol.KDF.scrypt"]
+    algorithm: scrypt
+  - id: PY-BCRYPT
+    title: bcrypt
+    usage: kdf
+    kind: call
+    names: ["bcrypt.hashpw", "bcrypt.kdf"]
+    algorithm: bcrypt
+  - id: PY-ARGON2
+    title: Argon2
+    usage: kdf
+    kind: call
+    names: ["argon2.PasswordHasher", "argon2.low_level.hash_secret",
+            "cryptography.hazmat.primitives.kdf.argon2.Argon2id"]
+    algorithm: argon2id
+  - id: PY-HKDF
+    title: HKDF
+    usage: kdf
+    kind: call
+    names: ["cryptography.hazmat.primitives.kdf.hkdf.HKDF",
+            "cryptography.hazmat.primitives.kdf.hkdf.HKDFExpand", "Crypto.Protocol.KDF.HKDF"]
+    algorithm: hkdf
+
+  # ───────────── Aleatorios ─────────────
+  - id: PY-RANDOM-INSECURE
+    title: Generador no criptográfico en un contexto de secretos
+    usage: rng
+    kind: call
+    names: ["random.random", "random.randint", "random.randrange", "random.choice",
+            "random.choices", "random.sample", "random.getrandbits", "random.randbytes",
+            "random.uniform"]
+    algorithm: insecure-prng-python
+    where:
+      - {context_matches: "(?i)(passw|secret|token|api_?key|nonce|salt|otp|session|csrf|credential|_key\\b|\\bkey\\b|reset|verif|auth)"}
+    confidence: low
+  - id: PY-CSPRNG
+    title: Generador criptográfico del sistema
+    usage: rng
+    kind: call
+    names: ["secrets.token_bytes", "secrets.token_hex", "secrets.token_urlsafe",
+            "secrets.choice", "secrets.randbelow", "secrets.randbits", "os.urandom",
+            "Crypto.Random.get_random_bytes"]
+    algorithm: csprng
+
+  # ───────────── TLS ─────────────
+  - id: PY-TLS-VERIFY-FALSE
+    title: Validación de certificado desactivada (verify=False)
+    usage: tls
+    kind: kwarg
+    names: ["verify"]
+    algorithm: tls-verify-disabled
+    where:
+      - {arg: {}, equals: [false]}
+    unless:
+      - {owner_matches: "(?i)jwt|jws|jose"}
+    severity: high
+    confidence: medium
+  - id: PY-TLS-UNVERIFIED-CONTEXT
+    title: Contexto TLS sin validación
+    usage: tls
+    kind: ref
+    names: ["ssl._create_unverified_context", "ssl.CERT_NONE"]
+    algorithm: tls-verify-disabled
+    severity: high
+  - id: PY-TLS-UNVERIFIED-CONTEXT-CALL
+    title: Contexto TLS sin validación
+    usage: tls
+    kind: call
+    names: ["ssl._create_unverified_context"]
+    algorithm: tls-verify-disabled
+    severity: high
+  - id: PY-TLS-CHECK-HOSTNAME
+    title: Comprobación del nombre del host desactivada
+    usage: tls
+    kind: assign
+    names: ["*.check_hostname"]
+    algorithm: tls-verify-disabled
+    where:
+      - {arg: {}, equals: [false]}
+    severity: high
+  - id: PY-TLS-VERSION
+    title: Versión de protocolo TLS/SSL fijada en el código
+    usage: tls
+    kind: ref
+    names: ["ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1",
+            "ssl.PROTOCOL_TLSv1_1", "ssl.PROTOCOL_TLSv1_2", "ssl.TLSVersion.SSLv3",
+            "ssl.TLSVersion.TLSv1", "ssl.TLSVersion.TLSv1_1", "ssl.TLSVersion.TLSv1_2",
+            "ssl.TLSVersion.TLSv1_3"]
+    select: {arg: {callee: true}, parser: tls_version}
+
+  # ───────────── JWT y firmas de agentes ─────────────
+  - id: PY-JWT-ALG
+    title: Algoritmo de firma JWT
+    usage: signature
+    kind: call
+    names: ["jwt.encode", "jose.jwt.encode", "jose.jws.sign", "authlib.jose.jwt.encode"]
+    select: {arg: {pos: 2, kw: algorithm}, parser: jwt_alg}
+    note: "Si este token es una credencial o concesión de un agente de larga vida, planifica la migración de su firma a ML-DSA."
+  - id: PY-JWT-ALGS-ACCEPTED
+    title: Algoritmos JWT aceptados al verificar
+    usage: signature
+    kind: call
+    names: ["jwt.decode", "jose.jwt.decode", "jose.jws.verify", "jwt.decode_complete"]
+    select: {arg: {pos: 2, kw: algorithms}, parser: jwt_alg}
+    note: "Si este token es una credencial o concesión de un agente de larga vida, planifica la migración de su firma a ML-DSA."
+  - id: PY-JWT-VERIFY-DISABLED
+    title: Verificación de firma JWT desactivada
+    usage: signature
+    kind: prop
+    names: ["verify_signature"]
+    algorithm: jwt-verify-disabled
+    where:
+      - {arg: {}, equals: [false]}
+    severity: high
+  - id: PY-JWT-VERIFY-FALSE
+    title: Verificación de firma JWT desactivada
+    usage: signature
+    kind: kwarg
+    names: ["verify"]
+    algorithm: jwt-verify-disabled
+    where:
+      - {arg: {}, equals: [false]}
+      - {owner_matches: "(?i)jwt|jws|jose"}
+    severity: high
+  - id: PY-JWT-SHORT-SECRET
+    title: Secreto HMAC corto para firmar JWT
+    usage: signature
+    kind: call
+    names: ["jwt.encode", "jose.jwt.encode"]
+    algorithm: hmac-short-key
+    where:
+      - {arg: {pos: 1, kw: key}, len_lt: 32}
+      - {arg: {pos: 2, kw: algorithm}, equals: ["HS256", "HS384", "HS512"]}
+    severity: high
+    note: "El secreto está además escrito en el código."

@@ -54,8 +54,11 @@ ignore = [
   "RUF003",
 ]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S"]
+"tests/**" = ["S", "E501"]
 
 [tool.mypy]
 python_version = "3.12"

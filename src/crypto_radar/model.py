@@ -85,6 +85,7 @@ class ScanResult(BaseModel):
     assets: list[CryptoAsset] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     suppressions: list[Suppression] = Field(default_factory=list)
+    invalid_suppressions: list[Location] = Field(default_factory=list)
     files_scanned: int = 0
     errors: list[str] = Field(default_factory=list)
 
@@ -98,6 +99,7 @@ class ScanResult(BaseModel):
         self.assets.extend(other.assets)
         self.findings.extend(other.findings)
         self.suppressions.extend(other.suppressions)
+        self.invalid_suppressions.extend(other.invalid_suppressions)
         self.files_scanned += other.files_scanned
         self.errors.extend(other.errors)
 
